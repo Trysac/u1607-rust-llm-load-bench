@@ -3,33 +3,30 @@
 ## Running
 
 ```sh
-cargo test                                                # unit, integration, property and doc tests
-cargo llvm-cov                                            # the same with a coverage summary
-cargo run --locked --manifest-path scripts/check/Cargo.toml   # every gate, as CI and the factory run it
+cargo test
+make ci
 ```
 
 ## Policy
 
-- Line coverage of the library (measured by `cargo llvm-cov`) must stay at or above 80 %; the gate
-  fails below it.
-- Integration tests in `tests/` exercise the public API only. They assert every observable effect:
-  returned values, returned errors (`assert_eq!(f(x), Err(Error::...))`) and their messages.
-- Property tests (`proptest!`) state invariants such as idempotence or round trips; the README
-  example runs as a doc test.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+The integration tests in `tests/api/` use the public API only. They start local HTTP/1.1 servers bound to `127.0.0.1` and check returned values, error kinds and report output. The unit tests in `src/sample.rs` and `src/sse.rs` cover how a request is judged and how a stream is parsed.
+
+The tests named in the specification are:
+
+- `a_stopped_server_does_not_improve_the_percentiles`: open loop at 20 requests/s against a server that stops between 200 and 1000 ms; the first-token p50 is at least 200 ms and the p90 at least 550 ms, because latency is measured from the planned start.
+- `sweep_marks_highest_level_within_targets`: three closed-loop levels against a server that gets slow after ten requests; the level with two users is the highest that meets the target.
+- `html_report_has_no_external_resources`: the HTML report has no scripts, links or other external resources.
+- `report_names_the_limit_that_stopped_the_run`: `stopped_by` names the request, time or token limit in the value, the JSON and the HTML.
+- `measurements_stay_within_documented_margin`: medians against known delays stay within the margin of 50 ms per delay documented in the README.
+- `percentiles_match_exact_calculation`: property test that compares `Percentiles::from_values` with an exact calculation.
+- `measures_latency_percentiles_and_errors`: request, token and error counts, the percentiles, and the body that the server receives.
+
+Timing tests use local servers with configured delays and tolerances; they do not contact an external network, a remote service, a GPU or a real model. The README Rust example is compiled as a documentation test because `src/lib.rs` includes `README.md`.
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit, integration, property and doc tests, plus
-  conformance on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Start the file under `tests/` with
-  `#![cfg(feature = "conformance")]`; `scripts/check` enables the `conformance` feature only when
-  `FABRICA_CI=1`, while clippy always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs
-  the full suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify
-  every download against a pinned SHA-256), and tests skip cleanly when their tool is missing.
+`cargo test` runs the unit, integration and documentation tests. `make ci` runs the full gate. There is no separate conformance feature or external-tool test tier in the crate.
 
 ## Layout
 
-Integration tests live in `tests/`, one file per area; private helpers may have `#[cfg(test)]` unit
-tests next to them. Fixtures and golden files go in `tests/fixtures/`.
+`tests/api/main.rs` is the integration test program. Its modules are `cli`, `measure`, `report` and `stream`, with the local server in `server`. The library modules are `cli`, `config`, `error`, `report`, `run`, `sample` and `sse`; `src/bin/rust-llm-load-bench.rs` is the binary wrapper.

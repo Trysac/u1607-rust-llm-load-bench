@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added initial implementation of Rust LLM load benchmarking tool with open/closed loop, latency percentiles, goodput, sweep, JSON/HTML reports, and CLI.
 - Initial project structure from the factory utility template.
