@@ -1,31 +1,23 @@
 # Architecture
 
-## Purpose
+## Overview
 
-`trysac-rust-llm-load-bench` is a small, dependency-free Rust library: Load tests a model server by first token, token pace and the requests per second that meet your targets
+`rust-llm-load-bench` is a Rust library and CLI for load testing OpenAI-compatible streaming endpoints. It measures key LLM serving metrics: time to first token, token gaps, total latency, and goodput (requests per second meeting latency targets).
 
-## Shape
+## Components
 
-```text
-caller code --> crate rust_llm_load_bench (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
+- `config`: Types for load patterns (`OpenLoop`, `ClosedLoop`) and targets.
+- `run`: Sends the streaming requests of each level, applies the limits and collects the samples.
+- `sse`: Splits the response bytes into events and reads what each event says.
+- `sample`: Holds what was measured in one request.
+- `error`: The `Error` type and its `ErrorKind`.
+- `report`: Aggregates measurements into a `Report`, computes percentiles, generates HTML and JSON, and compares reports.
+- `cli`: Command-line interface using `clap`.
+- `src/bin/rust-llm-load-bench.rs`: Thin binary wrapper.
 
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
+## Design decisions
 
-## Quality contract
-
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- **Open-loop latency**: Latency is measured from the planned send time (not actual send time) so queuing delays are not hidden.
+- **Goodput**: Only requests that meet all configured targets count as good. `sweep` identifies the highest load level where at least one request was judged, every judged request met every target and none failed.
+- **Self-contained HTML**: The HTML report embeds all styles inline and has no external resources.
+- **Secrets**: API keys are read only from the environment and never stored in reports or logs.
